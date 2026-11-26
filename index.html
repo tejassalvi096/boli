@@ -245,7 +245,7 @@ const PC = ',collab_open,collab_note';
 const HANDLE_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const SUPPORT_EMAIL = '';
 const TERMS = ['Deals that start on Boli are agreed, delivered and paid through Boli.','Keep all conversation about a deal inside Boli messages. Phone numbers, emails, links and social handles are hidden in messages.','Give accurate details about yourself, your followers and your brand.','Creators own their videos until the brand pays for them. Paid posts carry the paid partnership label.','Boli may charge brands a service fee on each deal. The fee is always shown before a deal is confirmed.','The Boli team can read deal messages and may step in to help or to resolve a dispute.','Taking a deal that started on Boli off the platform can get your account suspended.','Accounts that break these terms can be suspended or removed.'];
-const ROUTES = ['home','brief','work','dash','find','account','profile','auth','thread','admin','terms','forgot','reset','creator','edit','c','studio','i','a','collabs'];
+const ROUTES = ['home','brief','work','dash','find','account','profile','auth','thread','admin','terms','forgot','reset','creator','edit','c','studio','i','a','collabs','planner','p'];
 const ACTIVE = ['accepted','sent','approved','paid'];
 const S = {view:'home', arg:null, cat:null, q:'', fo:null, flt:{...DEF}, tpl:'simple', user:null, me:null, briefs:[], apps:[], mine:[], creators:[], msgs:[], authMode:'up', authRole:'creator', pend:null, fa:'', ft:'content', stats:{}, bstats:{}, del:{}, bf:{}, bfClear:false, extra:{}, authNote:'', alerts:true, alertsOk:false, pwOpen:false, resendEmail:'', resendUntil:0, forgotSent:'', lang:'', invites:[], cap:{profiles:false, briefs:false, invites:false, kit:false, studio:false}, billing:null, studioSum:null, billOpen:false, samples:[], pubCreators:null, pendC:null};
 
@@ -290,8 +290,8 @@ async function loadWork(){
 }
 async function probeCaps(){
   const safe = p => p.then(r=>r, ()=>({error:{code:'', message:'failed to fetch'}}));
-  const [p, b, i, k, st, ex] = await Promise.all([safe(sb.from('profiles').select('bio').limit(1)), safe(sb.from('briefs').select('lang').limit(1)), safe(sb.from('invites').select('id').limit(1)), safe(sb.from('profiles').select('handle').limit(1)), safe(sb.from('collabs').select('id').limit(1)), safe(sb.from('rate_cards').select('creator_id').limit(1))]);
-  S.cap = {profiles: capOk(p), briefs: capOk(b), invites: capOk(i), kit: capOk(k), studio: capOk(st), extra: capOk(ex)};
+  const [p, b, i, k, st, ex, gr, gl] = await Promise.all([safe(sb.from('profiles').select('bio').limit(1)), safe(sb.from('briefs').select('lang').limit(1)), safe(sb.from('invites').select('id').limit(1)), safe(sb.from('profiles').select('handle').limit(1)), safe(sb.from('collabs').select('id').limit(1)), safe(sb.from('rate_cards').select('creator_id').limit(1)), safe(sb.from('reels').select('id').limit(1)), safe(sb.from('plans').select('id').limit(1))]);
+  S.cap = {profiles: capOk(p), briefs: capOk(b), invites: capOk(i), kit: capOk(k), studio: capOk(st), extra: capOk(ex), growth: capOk(gr) && capOk(gl)};
   PSEL = (S.cap.profiles ? PX : PCOLS) + (S.cap.kit ? PK : '') + (S.cap.extra ? PC : '');
 }
 const invitedTo = id => !!(isCreator() && (S.invites||[]).some(i=>i.brief_id===id));
@@ -415,12 +415,13 @@ function vHome(){
     ${fan.length?`<div class="fan">${fan.map(b=>cover(b,'div')).join('')}</div>`:''}
   </section>
   <ul class="facts"><li>UGC videos, dedicated posts and integrations</li><li>Brands set the follower range they want</li><li>Creators of every size can join</li></ul>
+  ${planTeaser()}
   <section class="sec"><h2>How it works</h2><div class="split">
     <div class="panel"><span class="eyebrow">If you are a creator</span><ol class="steps"><li>Create your account.</li><li>Add your city, languages and what you make.</li><li>Browse brands and apply to the briefs you like.</li><li>Once a brand accepts you, shoot and send your video.</li><li>The brand approves it and pays you.</li></ol><div><button class="btn accent" data-act="join" data-v="creator">Start as a creator</button></div></div>
     <div class="panel"><span class="eyebrow">If you are a brand</span><ol class="steps"><li>Create your brand account.</li><li>Choose what you want, and what the creator gets: payment, product or both.</li><li>Post a brief with the follower range you want.</li><li>Review applicants, or browse creators yourself.</li><li>Approve the videos you like and pay the creator.</li></ol><div><button class="btn" data-act="join" data-v="brand">Start as a brand</button></div></div>
   </div></section>`}
   ${!S.workOpen ? soonHTML() : `<section class="sec" id="briefs">
-    ${studioCard()}${invPanel()}
+    ${studioCard()}${isCreator()?planTeaser():''}${invPanel()}
     <div class="row" style="flex-wrap:wrap"><h2>Brands looking for creators</h2><input class="search" id="q" type="search" value="${esc(S.q)}" placeholder="Search by product, brand or place" aria-label="Search briefs"></div>
     <div class="chips"><button class="pill" data-act="cat" data-v="" aria-pressed="${!S.cat}">All</button>${Object.entries(CATS).map(([k,v])=>`<button class="pill" data-act="cat" data-v="${k}" aria-pressed="${S.cat===k}">${v}</button>`).join('')}</div>
     ${fbar('b')}
@@ -432,7 +433,7 @@ function vHome(){
   </section>
   ${footHTML()}`; }
 
-const STUDIO_TABS = ['board','invoices','earnings','expenses','rates','licences','enquiries'];
+const STUDIO_TABS = ['board','invoices','earnings','expenses','rates','licences','enquiries','planner','reels'];
 const IN_STATES = ['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Andaman and Nicobar Islands','Chandigarh','Dadra and Nagar Haveli and Daman and Diu','Delhi','Jammu and Kashmir','Ladakh','Lakshadweep','Puducherry','Other'];
 const BILL_RE = {pan:/^[A-Z]{5}[0-9]{4}[A-Z]$/, gstin:/^[0-9]{2}[A-Z0-9]{13}$/, upi:/^[A-Za-z0-9._-]{2,64}@[A-Za-z]{2,32}$/, account_no:/^[0-9]{6,20}$/, ifsc:/^[A-Z]{4}0[A-Z0-9]{6}$/, invoice_prefix:/^[A-Z0-9-]{1,10}$/};
 function studioCard(){
@@ -465,8 +466,12 @@ function billPanel(){
       <div class="cta"><button class="btn accent" type="submit">Save billing details</button><button type="button" class="btn ghost" data-act="billClose">Cancel</button></div>
     </form></div>`;
 }
+function planTeaser(){
+  if(!S.cap || !S.cap.growth || typeof vPlanner!=='function' || isBrand() || (S.me && S.me.is_admin && !isCreator())) return '';
+  return `<div class="panel" id="planTeaser"><b>What could the next 6 months look like?</b><p class="meta">Try the creator planner: followers, breakouts and money, from your own numbers.</p><div><button class="btn accent" data-act="nav" data-v="planner">Try the planner</button></div></div>`;
+}
 function soonHTML(){
-  return `<section class="sec" id="briefs"><div class="panel" id="soonPanel"><h2>Work opens soon</h2><p class="meta">Brands are getting set up. We will email you the day briefs open.</p></div>${isCreator()?studioCard()+readyHTML():''}</section>`;
+  return `<section class="sec" id="briefs"><div class="panel" id="soonPanel"><h2>Work opens soon</h2><p class="meta">Brands are getting set up. We will email you the day briefs open.</p></div>${isCreator()?studioCard()+readyHTML()+planTeaser():''}</section>`;
 }
 function readyHTML(){
   const m = S.me || {}, kit = !!(S.cap && S.cap.kit);
@@ -505,7 +510,7 @@ function loadPub(){
     .then(()=>{ pubLoading = false; const e = $('pubSec'); if(e) e.innerHTML = pubHTML(); });
 }
 function helpLine(){ return SUPPORT_EMAIL ? `Need help? Write to <a class="link" href="mailto:${esc(SUPPORT_EMAIL)}">${esc(SUPPORT_EMAIL)}</a>.` : 'Need help? Write to the Boli team from any deal’s messages.'; }
-function footHTML(){ return `<footer class="row" style="flex-wrap:wrap;gap:8px 16px;border-top:1px solid var(--line);padding-top:16px"><button class="link" data-act="nav" data-v="terms">Terms</button><span class="meta">${helpLine()}</span></footer>`; }
+function footHTML(){ return `<footer class="row" style="flex-wrap:wrap;gap:8px 16px;border-top:1px solid var(--line);padding-top:16px"><button class="link" data-act="nav" data-v="terms">Terms</button>${!S.user && S.cap && S.cap.growth && typeof vPlanner==='function' ? '<button class="link" data-act="nav" data-v="planner">Creator planner</button>' : ''}<span class="meta">${helpLine()}</span></footer>`; }
 function vTerms(){ return `<div class="sec" style="max-width:640px;margin:0 auto;width:100%"><button class="link" data-act="home">‹ Home</button>
     <h1 style="font-size:clamp(1.8rem,5vw,2.4rem)">Boli terms</h1>
     <div class="panel"><ol class="steps">${TERMS.map(t=>`<li>${t}</li>`).join('')}</ol></div>
@@ -853,7 +858,7 @@ function render(){
   keepForm();
   const fa=$('fAsk'); if(fa) S.fa=fa.value;
   if(S.user && !S.me && !['profile','terms','reset','c','i','a'].includes(S.view)) S.view='profile';
-  const V = {home:vHome, auth:vAuth, profile:vProfile, brief:vBrief, work:vWork, dash:vDash, find:vFind, account:vAccount, terms:vTerms, forgot:vForgot, reset:vReset, thread:()=>vThread(), admin:()=>typeof vAdmin==='function' ? vAdmin() : vHome(), creator:()=>typeof vCreator==='function' ? vCreator() : vHome(), edit:vEdit, c:()=>typeof vKit==='function' ? vKit() : vHome(), studio:()=>typeof vStudio==='function' ? vStudio() : vHome(), collabs:()=>typeof vCollabs==='function' ? vCollabs() : vHome(), i:()=>typeof vInvoice==='function' ? vInvoice() : vHome(), a:()=>typeof vAgreement==='function' ? vAgreement() : vHome()};
+  const V = {home:vHome, auth:vAuth, profile:vProfile, brief:vBrief, work:vWork, dash:vDash, find:vFind, account:vAccount, terms:vTerms, forgot:vForgot, reset:vReset, thread:()=>vThread(), admin:()=>typeof vAdmin==='function' ? vAdmin() : vHome(), creator:()=>typeof vCreator==='function' ? vCreator() : vHome(), edit:vEdit, c:()=>typeof vKit==='function' ? vKit() : vHome(), studio:()=>typeof vStudio==='function' ? vStudio() : vHome(), collabs:()=>typeof vCollabs==='function' ? vCollabs() : vHome(), i:()=>typeof vInvoice==='function' ? vInvoice() : vHome(), a:()=>typeof vAgreement==='function' ? vAgreement() : vHome(), planner:()=>typeof vPlanner==='function' ? vPlanner() : vHome(), p:()=>typeof vPlanShare==='function' ? vPlanShare() : vHome()};
   const need_me = ['work','dash','find','account','thread','admin','creator','edit','studio','collabs'];
   if(need_me.includes(S.view) && !S.me) S.view = 'home';
   if(S.view==='admin' && !(S.me && S.me.is_admin)) S.view = 'home';
@@ -885,7 +890,7 @@ async function route(){
     if(!ROUTES.includes(view)) to('home');
     if(view==='reset' && !S.user){ S.authMode = 'in'; S.authNote = 'Open the reset link from your email again, or ask for a new one below.'; to('auth'); }
     if(view==='forgot' && S.user) to(S.me ? (isBrand() ? 'dash' : 'home') : 'profile');
-    if(S.user && !S.me && !['profile','terms','reset','c','i','a'].includes(view)) to('profile');
+    if(S.user && !S.me && !['profile','terms','reset','c','i','a','p'].includes(view)) to('profile');
     if(view==='profile' && !S.user) to('auth');
     if(view==='auth' && S.user) to(S.me ? (isBrand() ? 'dash' : 'home') : 'profile');
     if(['work','dash','find','account','thread','admin','creator','edit','studio','collabs'].includes(view) && !S.me) to(S.user ? 'profile' : 'home');
@@ -912,6 +917,11 @@ async function route(){
     if(view==='c'){ if(arg && typeof openKit==='function') return await openKit(arg); to('home'); }
     if(view==='studio') return await openStudio(STUDIO_TABS.includes(arg) ? arg : 'board');
     if(view==='collabs') return await openCollabs();
+    if(view==='planner'){
+      if(!(S.cap.growth && typeof vPlanner==='function')) to('home');
+      else if(isCreator() && S.cap.studio && typeof openStudio==='function'){ setHash('studio','planner'); return await openStudio('planner'); }
+    }
+    if(view==='p'){ if(arg && S.cap.growth && typeof openPlanShare==='function') return await openPlanShare(arg); to('home'); }
     if(view==='i'){ if(arg && typeof openInvoice==='function') return await openInvoice(arg); to('home'); }
     if(view==='a'){ if(arg && typeof openAgreement==='function') return await openAgreement(arg); to('home'); }
     if(view!=='auth') S.authNote = '';
@@ -2127,7 +2137,7 @@ document.addEventListener('error', e=>{
 </style>
 <script>
 /* ---------- Boli Studio: the creator's own business tools ---------- */
-const ST_TABS = [['board','Collaborations'],['invoices','Invoices'],['earnings','Earnings'],['expenses','Expenses'],['rates','Rates'],['licences','Licences'],['enquiries','Enquiries']];
+const ST_TABS = [['board','Collaborations'],['invoices','Invoices'],['earnings','Earnings'],['expenses','Expenses'],['rates','Rates'],['licences','Licences'],['enquiries','Enquiries'],['planner','Planner'],['reels','Reel log']];
 const ST_EXTRA_TABS = ['expenses','rates','licences'];
 const ST_MODETAB = {collab:'board', agr:'board', inv:'invoices', exp:'expenses'};
 const ST_EXPCAT = [['equipment','Equipment'],['travel','Travel'],['props','Props'],['software','Software & apps'],['phone_internet','Phone & internet'],['editing','Editing & freelancers'],['studio_rent','Studio rent'],['other','Other']];
@@ -2146,7 +2156,8 @@ const ST_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function stS(){ if(!S.st) S.st = {tab:'board', collabs:[], invoices:[], enquiries:[], agreements:[], billing:null, expenses:[], rate:null, licences:[], loaded:false, filter:'all', showCancelled:false, mode:null, edit:{}, confirm:null, fy:null, efy:null, err:null}; return S.st; }
 const stExtra = () => !!(S.cap && S.cap.extra);
-const stTabs = () => ST_TABS.filter(t=>stExtra() || !ST_EXTRA_TABS.includes(t[0]));
+const stGrowth = () => !!(S.cap && S.cap.growth);
+const stTabs = () => ST_TABS.filter(t=>(stExtra() || !ST_EXTRA_TABS.includes(t[0])) && (stGrowth() || !['planner','reels'].includes(t[0])));
 const stCatLabel = k => (ST_EXPCAT.find(x=>x[0]===k)||['', 'Other'])[1];
 /* months are added on the calendar and clamped to the month end: 31 Jan + 1 month = 28 or 29 Feb */
 function stAddMonths(d, n){
@@ -2196,7 +2207,9 @@ async function stLoad(){
     t(sb.from('billing').select('*').eq('creator_id', uid).maybeSingle()),
     ex ? t(sb.from('expenses').select('*').eq('creator_id', uid).order('spent_on', {ascending:false})) : null,
     ex ? t(sb.from('rate_cards').select('*').eq('creator_id', uid).maybeSingle()) : null,
-    ex ? t(sb.rpc('my_licences')) : null]);
+    ex ? t(sb.rpc('my_licences')) : null,
+    stGrowth() && typeof rlLoad==='function' ? Promise.resolve().then(rlLoad).catch(()=>null) : null,
+    stGrowth() && typeof gpLoad==='function' ? Promise.resolve().then(gpLoad).catch(()=>null) : null]);
   st.collabs = c || []; st.invoices = i || []; st.enquiries = e || []; st.agreements = a || []; st.billing = b || null;
   st.expenses = x || []; st.rate = r || null; st.licences = Array.isArray(l) ? l : [];
   st.loaded = true; st.loadedAt = Date.now();
@@ -2236,7 +2249,8 @@ function vStudio(){
   else if(st.mode==='agr') body = stAgrEditor();
   else if(st.mode==='exp') body = stExpEditor();
   else body = st.tab==='invoices' ? stInvoices() : st.tab==='earnings' ? stEarnings() : st.tab==='enquiries' ? stEnquiries()
-    : st.tab==='expenses' && stExtra() ? stExpenses() : st.tab==='rates' && stExtra() ? stRates() : st.tab==='licences' && stExtra() ? stLicences() : stBoard();
+    : st.tab==='expenses' && stExtra() ? stExpenses() : st.tab==='rates' && stExtra() ? stRates() : st.tab==='licences' && stExtra() ? stLicences()
+    : st.tab==='planner' && stGrowth() && typeof stPlanner==='function' ? stPlanner() : st.tab==='reels' && stGrowth() && typeof stReels==='function' ? stReels() : stBoard();
   return `<div class="st-wrap"><div class="st-head"><span class="eyebrow">Studio</span><h1>Your creator business</h1><p class="meta">Every collaboration, invoice and payment in one place, including deals that did not come through Boli.</p></div>
     ${tabs}${st.loaded && !st.mode && ['board','invoices','enquiries'].includes(st.tab) ? stSummary() : ''}${body}</div>`;
 }
@@ -3478,5 +3492,738 @@ document.addEventListener('submit', e => {
 });
 </script>
 
+<!-- part_reels -->
+<style>
+.rl-wrap{display:flex;flex-direction:column;gap:16px;min-width:0}
+.rl-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.rl-tiles .st-tile small{font-size:.74rem;color:var(--muted)}
+.rl-goal{display:flex;flex-direction:column;gap:8px}
+.rl-prog{height:10px;border-radius:999px;background:var(--chip);overflow:hidden}
+.rl-prog i{display:block;height:100%;background:var(--ok);border-radius:999px}
+.rl-form .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.rl-form textarea{min-height:76px;resize:vertical}
+.rl-err{color:var(--accent);font-size:.86rem;margin:0}
+.rl-list{display:flex;flex-direction:column;gap:10px;min-width:0}
+.rl-card.rl-hit{border-color:var(--ok)}
+.tag.rl-tag{background:color-mix(in oklab,var(--ok) 16%,transparent);color:var(--ok)}
+.rl-nums{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.86rem;font-variant-numeric:tabular-nums}
+.rl-nums b{font-weight:700}
+.rl-note{font-size:.9rem;background:var(--bg);border-radius:12px;padding:8px 12px;overflow-wrap:anywhere;white-space:pre-wrap}
+.rl-chart{position:relative;display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:4px;align-items:end;height:170px;padding-top:8px}
+.rl-chart .rl-b{height:100%;display:flex;align-items:flex-end;min-width:0}
+.rl-chart .rl-b i{display:block;width:100%;border-radius:5px 5px 2px 2px;background:var(--muted);opacity:.55;min-height:2px}
+.rl-chart .rl-b.hit i{background:var(--ok);opacity:1}
+.rl-typ{position:absolute;left:0;right:0;border-top:2px dashed var(--accent);pointer-events:none}
+.rl-typ span{position:absolute;left:0;top:-22px;font-size:.7rem;color:var(--accent);background:var(--surface);padding:0 4px;border-radius:6px}
+.rl-legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.78rem;color:var(--muted);align-items:center}
+.rl-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.rl-explain{font-size:.9rem}
+@media (min-width:700px){.rl-tiles{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media (max-width:520px){.rl-form .three{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<script>
+/* ---------- Boli Studio: reel log and personal hit rate ---------- */
+/* A breakout is measured against the creator's own typical views (median of their logged reels).
+   Needs at least 5 logged reels, views >= 5 x typical and at least 1,000 views.
+   Hit rate is personal from 20 reels; before that it is an assumed 1 in 50. */
+const RL_BREAK = 5, RL_MIN_VIEWS = 1000, RL_MIN_REELS = 5, RL_PERSONAL = 20, RL_ASSUMED = 1/50, RL_MAX = 500;
+const RL_URL_RE = /^https:\/\/(www\.)?(instagram\.com\/(reel|reels|p)\/|youtube\.com\/(watch|shorts)|youtu\.be\/)\S+$/i;
+
+function rlS(){ if(!S.rl) S.rl = {reels:[], loaded:false, form:null, confirm:null, err:''}; return S.rl; }
+function rlMedian(a){ if(!a.length) return 0; const s = a.slice().sort((x,y)=>x-y), m = Math.floor(s.length/2); return s.length % 2 ? s[m] : Math.round((s[m-1] + s[m]) / 2); }
+function rlChance(p, n){ p = Math.max(0, Math.min(1, +p || 0)); n = Math.max(0, +n || 0); return 1 - Math.pow(1 - p, n); }
+function rlSort(reels){ return (reels||[]).slice().sort((a,b)=> a.posted_on===b.posted_on ? String(b.created_at||'').localeCompare(String(a.created_at||'')) : (a.posted_on < b.posted_on ? 1 : -1)); }
+function rlStats(reels){
+  const all = rlSort(reels), count = all.length;
+  const typical = rlMedian(all.slice(0, 60).map(r=>+r.views||0));
+  const isHit = r => count >= RL_MIN_REELS && (+r.views||0) >= RL_BREAK * typical && (+r.views||0) >= RL_MIN_VIEWS;
+  const list = all.map(r=>({...r, breakout:isHit(r)}));
+  const breakouts = list.filter(r=>r.breakout).length;
+  const personal = count >= RL_PERSONAL;
+  const p = personal ? (breakouts ? breakouts / count : 1 / (count + 1)) : RL_ASSUMED;
+  const idx = list.findIndex(r=>r.breakout);
+  return {count, typical, breakouts, p, personal, oneIn: Math.max(1, Math.round(1 / p)), sinceLast: idx < 0 ? null : idx, last: idx < 0 ? null : list[idx], list};
+}
+async function rlLoad(){
+  const rl = rlS(); if(!S.user) return rl;
+  try{
+    const r = await sb.from('reels').select('*').eq('creator_id', S.user.id).order('posted_on', {ascending:false}).order('created_at', {ascending:false}).limit(RL_MAX);
+    if(r && !r.error){ rl.reels = r.data || []; rl.err = ''; } else rl.err = 'Could not load your reels. Refresh to try again.';
+  }catch(e){ rl.err = 'Could not load your reels. Refresh to try again.'; }
+  rl.loaded = true; return rl;
+}
+/* Monday to Sunday, India time */
+function rlWeek(){ const t = todayIN(), d = new Date(t + 'T00:00:00Z'), dow = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - dow); const start = d.toISOString().slice(0,10); d.setUTCDate(d.getUTCDate() + 6); return [start, d.toISOString().slice(0,10)]; }
+const rlDate = d => d ? new Date(String(d).slice(0,10) + 'T00:00:00').toLocaleDateString('en-IN', {day:'numeric', month:'short', year:'numeric'}) : '';
+const rlPct = x => { const v = x * 100; return (v >= 99.5 && v < 100 ? '99' : v > 0 && v < 1 ? '<1' : String(Math.round(v))) + '%'; };
+const rlTitle = r => r.title ? r.title : 'Reel on ' + rlDate(r.posted_on);
+const rlRender = () => { const y = window.scrollY; render(); window.scrollTo(0, y); };
+const rlInt = v => { const s = String(v==null ? '' : v).replace(/[^0-9]/g, ''); return s === '' ? null : parseInt(s, 10); };
+
+function rlGoalHTML(st){
+  const plan = typeof gpActive==='function' ? gpActive() : null;
+  const goal = plan && plan.inputs ? Math.round(+plan.inputs.reels_week || 0) : 0;
+  if(!plan || !goal) return `<div class="panel rl-goal"><div class="st-row"><b>Weekly goal</b><button class="pill" data-act="rl-plan">Set a weekly goal in Planner</button></div><p class="meta">Make a plan and Boli shows how many reels you have posted against it each week.</p></div>`;
+  const [a, b] = rlWeek(), done = st.list.filter(r=>r.posted_on >= a && r.posted_on <= b).length;
+  const w = Math.min(100, Math.round(done / goal * 100));
+  return `<div class="panel rl-goal"><div class="st-row"><b>This week: ${num(done)} of ${num(goal)} reels</b><span class="meta">${esc(plan.name||'Your plan')}</span></div>
+    <div class="rl-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${goal}" aria-valuenow="${done}" aria-label="Reels this week"><i style="width:${w}%"></i></div>
+    <p class="meta">${done >= goal ? 'Weekly goal done. Anything more is a bonus.' : num(goal - done) + ' to go this week (Monday to Sunday).'}</p></div>`;
+}
+function rlFormHTML(){
+  const rl = rlS(), f = rl.form || {}, v = k => esc(f[k]==null ? '' : f[k]);
+  const n = (id, k, label, ph) => `<label>${label}<input id="${id}" type="number" inputmode="numeric" min="0" step="1" value="${v(k)}" placeholder="${ph||''}"></label>`;
+  return `<form id="rlForm" class="panel st-form rl-form" novalidate>
+    <div class="st-row"><h3>${f.id ? 'Edit reel' : 'Log a reel'}</h3>${f.id || rl.reels.length ? `<button type="button" class="link" data-act="rl-cancel">Cancel</button>` : ''}</div>
+    <div class="two"><label>Posted on<input id="rlDate" type="date" value="${v('posted_on')}" max="${todayIN()}"></label><label>Views<input id="rlViews" type="number" inputmode="numeric" min="0" step="1" required value="${v('views')}" placeholder="e.g. 4200"></label></div>
+    <label>Link (optional)<input id="rlUrl" inputmode="url" maxlength="300" value="${v('url')}" placeholder="instagram.com/reel/…"></label>
+    <label>Title (optional)<input id="rlTitle" maxlength="80" value="${v('title')}" placeholder="e.g. Vada pav under ₹20 in Dadar"></label>
+    <div class="three">${n('rlLikes','likes','Likes')}${n('rlComments','comments','Comments')}${n('rlShares','shares','Shares')}${n('rlSaves','saves','Saves')}${n('rlFollows','follows','New follows')}</div>
+    <label>Note (optional)<textarea id="rlNote" maxlength="300" placeholder="Why do you think it worked, or what to try next time? Hook, topic, trend, timing">${v('note')}</textarea></label>
+    <p class="meta">Views and other numbers are typed by you. Update them later as views grow; breakouts are worked out against your own typical views.</p>
+    <p class="rl-err" id="rlErr" ${rl.formErr ? '' : 'hidden'}>${esc(rl.formErr||'')}</p>
+    <div class="st-acts"><button class="btn accent" type="submit">${f.id ? 'Save changes' : 'Save reel'}</button></div>
+  </form>`;
+}
+function rlChartHTML(st){
+  const last = st.list.slice(0, 20).reverse(); if(last.length < 2) return '';
+  const max = Math.max(1, ...last.map(r=>+r.views||0), st.typical);
+  const bars = last.map(r=>{ const h = Math.max(1, Math.round((+r.views||0) / max * 100)); const lab = `${rlTitle(r)}: ${num(r.views)} views${r.breakout ? ' (breakout)' : ''}`;
+    return `<div class="rl-b${r.breakout ? ' hit' : ''}" title="${esc(lab)}"><i style="height:${h}%" aria-hidden="true"></i></div>`; }).join('');
+  const pad = 20 - last.length, fill = pad > 0 ? '<div class="rl-b" aria-hidden="true"></div>'.repeat(pad) : '';
+  const typ = st.typical ? `<div class="rl-typ" style="bottom:${Math.round(st.typical / max * 100 * 162 / 170)}%"><span>Typical ${num(st.typical)}</span></div>` : '';
+  return `<div class="panel"><b>Views on your last ${num(last.length)} reels</b>
+    <div class="rl-chart" role="img" aria-label="Views on your last ${last.length} reels, oldest on the left. Typical views ${num(st.typical)}. ${last.filter(r=>r.breakout).length} breakouts.">${bars}${fill}${typ}</div>
+    <div class="rl-legend"><span><i style="background:var(--ok)"></i>Breakout</span><span><i style="background:var(--muted);opacity:.55"></i>Other reels</span><span>Dashed line: your typical views</span><span>Oldest on the left</span></div>
+    <p class="meta">Views are entered by you. Tap or hover a bar to see the number.</p></div>`;
+}
+function stReels(){
+  const rl = rlS();
+  if(!rl.loaded) return `<p class="meta">Loading your reels…</p>`;
+  if(rl.err && !rl.reels.length) return `<p class="meta">${esc(rl.err)}</p>`;
+  const st = rlStats(rl.reels), next10 = rlChance(st.p, 10);
+  const tile = (v, l, s) => `<div class="st-tile"><b>${v}</b><span>${l}</span>${s ? `<small>${s}</small>` : ''}</div>`;
+  const hitLabel = st.personal ? (st.breakouts ? 'from your reels' : 'no breakout yet in ' + num(st.count) + ' reels') : 'assumed until you log 20 reels (' + num(st.count) + ' so far)';
+  const tiles = `<div class="rl-tiles">${tile(num(st.count), 'Reels logged')}${tile(st.count ? num(st.typical) : '—', 'Typical views', st.count && st.count < RL_MIN_REELS ? 'breakouts count from 5 reels' : '')}${tile('1 in ' + num(st.oneIn), 'Your hit rate', hitLabel)}${tile(st.sinceLast==null ? '—' : num(st.sinceLast), 'Reels since last breakout', st.sinceLast==null ? 'no breakout yet' : '')}${tile(rlPct(next10), 'Chance of a breakout', 'in your next 10 reels')}</div>`;
+  const showForm = !!rl.form || !rl.reels.length;
+  const head = `<div class="st-row"><h2>Reel log</h2>${showForm ? '' : `<button class="btn accent" data-act="rl-new">Log a reel</button>`}</div>`;
+  const shown = rl.showAll ? st.list : st.list.slice(0, 20);
+  const list = shown.map(r=>{ const k = 'rl:' + r.id, ratio = st.typical ? (+r.views||0) / st.typical : 0, link = url(r.url);
+    const extra = [['likes','likes'],['comments','comments'],['shares','shares'],['saves','saves'],['follows','new follows']].filter(([key])=>r[key]!=null).map(([key,l])=>`<span><b>${num(r[key])}</b> ${l}</span>`).join('');
+    return `<article class="st-card rl-card${r.breakout ? ' rl-hit' : ''}"><div class="st-top"><b>${esc(rlTitle(r))}</b>${r.breakout ? '<span class="tag rl-tag">Breakout</span>' : ''}</div>
+      <p class="meta">${rlDate(r.posted_on)}</p>
+      <div class="rl-nums"><span><b>${num(r.views)}</b> views</span>${st.count >= 2 && st.typical ? `<span>${ratio.toFixed(1)}× your typical</span>` : ''}${extra}</div>
+      ${r.note ? `<p class="rl-note">${esc(r.note)}</p>` : ''}
+      <div class="st-acts">${link ? `<a class="pill" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Watch</a>` : ''}<button class="pill" data-act="rl-edit" data-v="${esc(r.id)}">Edit</button>${rl.confirm===k ? '' : `<button class="pill" data-act="rl-ask" data-v="${esc(k)}">Remove</button>`}</div>
+      ${rl.confirm===k ? `<span class="st-confirm"><span>Remove this reel from your log?</span><button class="pill" data-act="rl-yes" data-v="${esc(r.id)}" aria-pressed="true">Yes, remove</button><button class="pill" data-act="rl-no">Cancel</button></span>` : ''}</article>`; }).join('');
+  const hits = st.list.filter(r=>r.breakout);
+  const learn = hits.length ? `<div class="panel"><b>What your breakouts have in common</b>${hits.map(r=>`<div class="st-row"><span style="min-width:0;overflow-wrap:anywhere"><b>${esc(rlTitle(r))}</b> · ${num(r.views)} views<br>${r.note ? `<span class="meta">${esc(r.note)}</span>` : `<span class="meta">No note yet. Why do you think this one worked? Hook, topic, trend, timing</span>`}</span>${r.note ? '' : `<button class="pill" data-act="rl-note" data-v="${esc(r.id)}">Add a note</button>`}</div>`).join('')}<p class="meta">Look for the pattern, then try it again on purpose.</p></div>` : '';
+  const explain = `<div class="panel rl-explain"><b>How the hit rate works</b><p>Every account has its own hit rate. If yours is about 1 in 50, 50 reels give you about a 64% chance of at least one breakout, and about 115 reels give you 90%. Keep posting and learn from each one.</p><p class="meta">A breakout here is a reel with at least ${RL_BREAK} times your typical views (and at least 1,000 views), once you have 5 reels logged. Typical views are the middle value of your logged reels, so one big reel does not move it much. Until you log 20 reels Boli assumes 1 in 50.</p></div>`;
+  return `<div class="rl-wrap">${head}${tiles}${rlGoalHTML(st)}${showForm ? rlFormHTML() : ''}${rlChartHTML(st)}${learn}${list ? `<h3>Your reels</h3><div class="rl-list">${list}</div>${st.list.length > shown.length ? `<button class="btn ghost" data-act="rl-all">Show all ${num(st.list.length)} reels</button>` : ''}` : `<p class="meta">No reels yet. Log your recent reels, even the quiet ones, so your typical views and hit rate are honest.</p>`}${explain}</div>`;
+}
+
+function rlOpenForm(r, focusId){
+  const rl = rlS(); rl.formErr = ''; rl.confirm = null;
+  rl.form = r ? {id:r.id, posted_on:r.posted_on, url:r.url||'', title:r.title||'', views:r.views, likes:r.likes, comments:r.comments, shares:r.shares, saves:r.saves, follows:r.follows, note:r.note||''} : {posted_on:todayIN(), views:''};
+  render();
+  const f = document.getElementById('rlForm'); if(f){ f.scrollIntoView({block:'start', behavior:'smooth'}); const el = document.getElementById(focusId || 'rlViews'); if(el) try{ el.focus({preventScroll:true}); }catch(e){} }
+}
+document.addEventListener('click', ev=>{
+  const el = ev.target.closest('[data-act^="rl-"]'); if(!el || el.disabled) return;
+  const a = el.dataset.act, v = el.dataset.v, rl = rlS();
+  if(a==='rl-new') return rlOpenForm(null);
+  if(a==='rl-edit' || a==='rl-note'){ const r = rl.reels.find(x=>x.id===v); if(r) rlOpenForm(r, a==='rl-note' ? 'rlNote' : 'rlViews'); return; }
+  if(a==='rl-cancel'){ rl.form = null; rl.formErr = ''; return rlRender(); }
+  if(a==='rl-ask'){ rl.confirm = v; return rlRender(); }
+  if(a==='rl-no'){ rl.confirm = null; return rlRender(); }
+  if(a==='rl-all'){ rl.showAll = true; return rlRender(); }
+  if(a==='rl-plan') return go('studio', 'planner');
+  if(a==='rl-yes') return run(async()=>{ rl.confirm = null;
+    const r = await sb.from('reels').delete().eq('id', v).eq('creator_id', S.user.id);
+    if(r && r.error) throw new Error(r.error.message);
+    if(rl.form && rl.form.id===v) rl.form = null;
+    await rlLoad(); rlRender(); toast('Reel removed'); });
+});
+document.addEventListener('submit', ev=>{
+  if(!ev.target || ev.target.id!=='rlForm') return; ev.preventDefault();
+  const rl = rlS(), val = id => { const e = document.getElementById(id); return e ? String(e.value||'').trim() : ''; };
+  const showErr = m => { rl.formErr = m; const e = document.getElementById('rlErr'); if(e){ e.textContent = m; e.hidden = false; } };
+  const views = rlInt(val('rlViews')), link = fixUrl(val('rlUrl')), date = val('rlDate') || todayIN();
+  const form = {...(rl.form||{}), posted_on:date, url:val('rlUrl'), title:val('rlTitle'), views:val('rlViews'), likes:val('rlLikes'), comments:val('rlComments'), shares:val('rlShares'), saves:val('rlSaves'), follows:val('rlFollows'), note:val('rlNote')};
+  rl.form = form;
+  if(views==null) return showErr('Add the views for this reel.');
+  if(link && (link.length > 300 || !RL_URL_RE.test(link))) return showErr('Add an Instagram reel or YouTube link, or leave it empty.');
+  if(date > todayIN()) return showErr('The date cannot be in the future.');
+  if(!form.id && rl.reels.length >= RL_MAX) return showErr('You can log up to 500 reels.');
+  const row = {posted_on:date, url:link || null, title:form.title ? form.title.slice(0,80) : null, views,
+    likes:rlInt(form.likes), comments:rlInt(form.comments), shares:rlInt(form.shares), saves:rlInt(form.saves), follows:rlInt(form.follows), note:form.note ? form.note.slice(0,300) : null};
+  run(async()=>{
+    const r = form.id ? await sb.from('reels').update(row).eq('id', form.id).eq('creator_id', S.user.id)
+                      : await sb.from('reels').insert({...row, creator_id:S.user.id});
+    if(r && r.error){ showErr(niceErr(r.error.message)); return; }
+    rl.form = null; rl.formErr = '';
+    await rlLoad(); rlRender(); toast('Reel saved');
+  });
+});
+</script>
+
+<!-- part_planner -->
+<style>
+/* Creator planner: what-if simulator */
+.gp-wrap{display:flex;flex-direction:column;gap:18px;min-width:0}
+.gp-head{display:flex;flex-direction:column;gap:6px}
+.gp-head h1{font-size:clamp(1.8rem,5.6vw,2.8rem)}
+.gp-plans{display:grid;gap:18px;min-width:0}
+.gp-plan{display:grid;gap:16px;min-width:0;align-items:start}
+.gp-in{background:var(--surface);border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.gp-in h2{font-size:1.2rem;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.gp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.gp-grid label{min-width:0;font-size:.8rem;justify-content:flex-end}
+.gp-grid label small{font-weight:400;color:var(--muted);font-size:.74rem}
+.gp-grid input,.gp-grid select{padding:9px 10px}
+.gp-grid .gp-full{grid-column:1/-1}
+.gp-pills{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.gp-res{display:flex;flex-direction:column;gap:14px;min-width:0}
+.gp-card{background:var(--surface);border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.gp-card h3{font-size:1rem}
+.gp-hero b{font-family:var(--display);font-weight:800;font-size:clamp(2rem,7vw,2.7rem);letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.gp-hero p{color:var(--muted)}
+.gp-chart{position:relative;min-width:0}
+.gp-chart svg{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y}
+.gp-chart .gp-grid-l{stroke:var(--line);stroke-width:1}
+.gp-chart .gp-band{fill:color-mix(in oklab,var(--accent) 18%,transparent)}
+.gp-chart .gp-line{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.gp-chart .gp-ax{fill:var(--muted);font-size:11px;font-family:var(--body)}
+.gp-chart .gp-end{fill:var(--ink);font-size:12px;font-weight:600;font-family:var(--body)}
+.gp-chart .gp-dot{fill:var(--accent);stroke:var(--surface);stroke-width:2}
+.gp-chart .gp-x{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
+.gp-tip{position:absolute;top:0;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:10px;padding:6px 10px;font-size:.8rem;line-height:1.35;white-space:nowrap;transform:translateX(-50%);z-index:2}
+.gp-tip[hidden]{display:none}
+.gp-cap{font-size:.8rem;color:var(--muted)}
+.gp-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.gp-tiles div{background:var(--bg);border-radius:14px;padding:10px 12px;min-width:0}
+.gp-tiles b{display:block;font-family:var(--display);font-size:1.2rem;letter-spacing:-.02em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.gp-tiles span{font-size:.76rem;color:var(--muted)}
+.gp-tiles .gp-key{background:var(--accent-soft)}
+.gp-tbl{width:100%;border-collapse:collapse;font-size:.88rem;font-variant-numeric:tabular-nums}
+.gp-tbl th,.gp-tbl td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.gp-tbl th:first-child,.gp-tbl td:first-child{text-align:left;white-space:normal}
+.gp-tbl th{font-size:.76rem;color:var(--muted);font-weight:600}
+.gp-scroll{overflow-x:auto;min-width:0}
+.gp-warn{border:1.5px solid var(--accent);background:var(--accent-soft);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.gp-okline{color:var(--ok);font-weight:600}
+.gp-needle{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.gp-needle li{display:flex;justify-content:space-between;gap:10px;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:8px;flex-wrap:wrap}
+.gp-needle li b{font-variant-numeric:tabular-nums}
+.gp-cmp{background:var(--ink);color:var(--bg);border-radius:22px;padding:16px 18px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.gp-cmp div{min-width:0}
+.gp-cmp span{font-size:.78rem;opacity:.75;display:block}
+.gp-cmp b{font-family:var(--display);font-size:1.25rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.gp-cmp p{grid-column:1/-1;font-size:.88rem;opacity:.85}
+.gp-how{font-size:.86rem;color:var(--muted)}
+.gp-how summary{cursor:pointer;font-weight:600;color:var(--ink)}
+.gp-how ul{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:5px}
+.gp-saved{display:flex;flex-direction:column;gap:10px}
+.gp-row{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.gp-row .gp-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.gp-row b{overflow-wrap:anywhere}
+.gp-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.gp-acts .pill{font-size:.82rem;padding:6px 12px}
+.gp-save{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.gp-save label{flex:1 1 200px;min-width:0}
+.gp-active{background:var(--surface);border:1.5px solid var(--accent);border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.gp-join{background:var(--ink);color:var(--bg);border-radius:24px;padding:22px;display:flex;flex-direction:column;gap:12px}
+.gp-join p{color:color-mix(in oklab,var(--bg) 75%,var(--ink))}
+.gp-join .btn{align-self:flex-start;background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.gp-sharecard{border-radius:28px;padding:26px 22px;background:linear-gradient(155deg,var(--accent),color-mix(in oklab,var(--accent) 45%,var(--cover-deep)));color:var(--cover-ink);display:flex;flex-direction:column;gap:14px;min-width:0}
+.gp-sharecard h1{color:inherit;font-size:clamp(1.8rem,6vw,2.6rem);overflow-wrap:anywhere}
+.gp-sharecard .gp-big{font-family:var(--display);font-weight:800;font-size:clamp(2.2rem,9vw,3.4rem);line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.gp-sharecard .gp-tiles div{background:color-mix(in oklab,var(--cover-ink) 16%,transparent)}
+.gp-sharecard .gp-tiles span{color:inherit;opacity:.85}
+@media (min-width:960px){
+  .gp-plan.gp-solo{grid-template-columns:360px minmax(0,1fr)}
+  .gp-plans.gp-two{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gp-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .gp-two .gp-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:380px){ .gp-grid{grid-template-columns:minmax(0,1fr)} }
+</style>
+<script>
+/* ---------- Creator planner (what-if simulator). Plain rules, no AI. ---------- */
+const GP = {
+  follow:{slow:0.002, typical:0.004, strong:0.008}, /* new followers per view on a normal reel */
+  breakFollow:2,      /* breakout reels convert viewers into followers twice as well */
+  breakViews:10,      /* a breakout reel gets about 10 times the usual views */
+  churn:0.003,        /* about 0.3% of followers leave each month */
+  viewExp:0.6,        /* views grow slower than followers */
+  dealExp:0.5, rateExp:0.8, collabViews:1.5, storyBoost:0.10, storyBoostAt:7,
+  tds:0.10, weeksPerMonth:52/12,
+  hoursFree:{job:10, part:20, full:40}, storyHours:0.25, dealHours:3,
+  defaultP:1/50, milestones:[5000,10000,25000,50000,100000,250000,500000,1000000]
+};
+const GP_JOBS = [['job','I have a full-time job'],['part','Part-time job or student'],['full','I am a full-time creator']];
+const GP_FIELDS = ['followers','views','reels_week','stories_week','collabs_month','deals_month','rate','costs_month','hours_reel','hours_free','hit'];
+const GP_LIM = {followers:[0,50000000], views:[0,100000000], reels_week:[0,21], stories_week:[0,50], collabs_month:[0,10], deals_month:[0,30], rate:[0,10000000], costs_month:[0,10000000], hours_reel:[0.5,20], hours_free:[1,80], hit:[2,1000]};
+
+const gpClamp = (k, v) => { const l = GP_LIM[k], n = Number(v); if(!l) return n; if(!isFinite(n)) return l[0]; return Math.min(l[1], Math.max(l[0], n)); };
+const gpRound100 = n => Math.round(n / 100) * 100;
+const gpSuggestRate = f => Math.max(500, gpRound100((Number(f)||0) * 0.5));
+function gpChance(p, n){ if(typeof rlChance==='function'){ try{ const c = rlChance(p, n); if(isFinite(c)) return c; }catch(e){} } return 1 - Math.pow(1 - Math.min(1, Math.max(0, p)), Math.max(0, n)); }
+function gpHours(inp){ return (inp.reels_week||0) * (inp.hours_reel||0) + (inp.collabs_month||0) * (inp.hours_reel||0) / 4.3 + (inp.stories_week||0) * GP.storyHours + (inp.deals_month||0) * GP.dealHours / 4.3; }
+function gpNorm(inp){
+  const o = Object.assign({}, inp || {});
+  GP_FIELDS.forEach(k=>{ if(k in o) o[k] = gpClamp(k, o[k]); });
+  ['followers','views','reels_week','stories_week','collabs_month','deals_month','rate','costs_month'].forEach(k=>{ o[k] = Math.round(o[k]||0); });
+  o.months = Number(o.months)===12 ? 12 : 6;
+  if(!GP.hoursFree[o.job]) o.job = 'job';
+  if(!(o.hours_free > 0)) o.hours_free = GP.hoursFree[o.job];
+  if(!(o.rate > 0)) o.rate = gpSuggestRate(o.followers);
+  if(!(o.p > 0 && o.p < 1)) o.p = o.hit >= 2 ? 1 / o.hit : GP.defaultP;
+  return o;
+}
+/* the core month-by-month model for one plan */
+function gpCore(raw){
+  const inp = gpNorm(raw), f0 = inp.followers, base = Math.max(f0, 100), wk = GP.weeksPerMonth;
+  const solo = inp.reels_week * wk, collab = inp.collabs_month, n = solo + collab;
+  const fol = {slow:f0, typical:f0, strong:f0}, months = [];
+  let money = 0, tds = 0, costs = 0;
+  for(let m = 1; m <= inp.months; m++){
+    const row = {m};
+    ['slow','typical','strong'].forEach(sc=>{
+      const prev = fol[sc], vNow = inp.views * Math.pow(Math.max(prev, 1) / base, GP.viewExp);
+      const br = n * inp.p, normal = Math.max(0, n - br);
+      const normalViews = (normal * (solo ? solo / n : 0) + normal * (collab ? collab / n : 0) * GP.collabViews) * vNow;
+      const breakViews = br * vNow * GP.breakViews;
+      const fr = GP.follow[sc];
+      const gained = fr * normalViews + fr * GP.breakFollow * breakViews;
+      const next = Math.max(0, prev + gained - prev * GP.churn);
+      fol[sc] = next; row[sc] = Math.round(next);
+    });
+    const ratio = Math.max(row.typical, 1) / base;
+    let deals = inp.deals_month * Math.pow(ratio, GP.dealExp);
+    if(inp.stories_week >= GP.storyBoostAt) deals *= 1 + GP.storyBoost;
+    deals = Math.floor(deals * 10) / 10;
+    const rate = Math.max(0, gpRound100(inp.rate * Math.pow(ratio, GP.rateExp)));
+    const mon = Math.round(deals * rate), t = Math.round(mon * GP.tds);
+    row.deals = deals; row.rate = rate; row.money = mon; row.tds = t; row.net = mon - t - inp.costs_month;
+    money += mon; tds += t; costs += inp.costs_month;
+    months.push(row);
+  }
+  const last = months[months.length - 1];
+  const reels = Math.round(n * inp.months);
+  return {inp, months, end:{slow:last.slow, typical:last.typical, strong:last.strong},
+    totals:{money, tds, costs, net:money - tds - costs}, reels, breakouts:reels * inp.p, chance:gpChance(inp.p, reels),
+    hours_week:Math.round(gpHours(inp) * 10) / 10, hours_free:inp.hours_free};
+}
+/* full result: core + milestones, time check with a lighter plan, and what moves the needle */
+function gpRun(raw){
+  const r = gpCore(raw), inp = r.inp;
+  const ahead = GP.milestones.filter(x=>x > inp.followers), reach = ahead.filter(x=>x <= r.end.strong);
+  r.milestones = ahead.slice(0, Math.min(4, Math.max(1, reach.length + 1))).map(v=>{
+    const at = sc => { const h = r.months.find(m=>m[sc] >= v); return h ? h.m : null; };
+    return {v, slow:at('slow'), typical:at('typical'), strong:at('strong')};
+  });
+  r.overload = r.hours_week > r.hours_free;
+  r.lighter = null;
+  if(r.overload){
+    let rw = Math.max(1, inp.reels_week - 1);
+    while(rw > 1 && gpHours(Object.assign({}, inp, {reels_week:rw})) > inp.hours_free) rw--;
+    if(rw < inp.reels_week){
+      const l = gpCore(Object.assign({}, inp, {reels_week:rw}));
+      r.lighter = {reels_week:rw, followers:l.end.typical, net:l.totals.net, hours_week:l.hours_week, fits:l.hours_week <= inp.hours_free};
+    }
+  }
+  const tries = [
+    ['+1 reel a week', {reels_week:inp.reels_week + 1}],
+    ['+20% views from stronger hooks', {views:Math.round(inp.views * 1.2)}],
+    ['+1 collab reel a month', {collabs_month:inp.collabs_month + 1}],
+    ['+1 brand deal a month', {deals_month:inp.deals_month + 1}],
+    ['+1 story a day', {stories_week:inp.stories_week + 7}]];
+  r.needle = tries.map(([label, ch])=>{ const t = gpCore(Object.assign({}, inp, ch));
+    return {label, followers:t.end.typical - r.end.typical, net:t.totals.net - r.totals.net, hours:Math.round((t.hours_week - r.hours_week) * 10) / 10}; })
+    .filter(x=>x.followers!==0 || x.net!==0)
+    .map(x=>Object.assign(x, {score:x.followers / Math.max(100, r.end.typical) + x.net / Math.max(1000, Math.abs(r.totals.net))}))
+    .sort((a,b)=>b.score - a.score);
+  return r;
+}
+/* the small summary stored with a saved plan and shown on its share page */
+function gpSummary(r){
+  return {end:r.end, totals:r.totals, reels:r.reels, breakouts:Math.round(r.breakouts * 10) / 10, chance:r.chance < 1 ? Math.min(0.999, Math.round(r.chance * 1000) / 1000) : 1,
+    hours_week:r.hours_week, slow:r.months.map(m=>m.slow), typical:r.months.map(m=>m.typical), strong:r.months.map(m=>m.strong)};
+}
+
+/* ---------- state ---------- */
+function gpS(){ if(!S.gp) S.gp = {a:null, b:null, plans:[], loaded:false, touched:false, openId:null, confirm:null, name:'', checkin:'', share:null}; return S.gp; }
+function gpRl(){
+  try{ if(typeof rlStats==='function' && S.rl && Array.isArray(S.rl.reels)) return rlStats(S.rl.reels); }catch(e){}
+  return null;
+}
+function gpDefaults(visitor){
+  if(visitor || !S.me || S.me.role!=='creator'){
+    return {followers:2000, views:1500, reels_week:3, stories_week:7, collabs_month:1, deals_month:1, rate:1000, costs_month:0, hours_reel:2, job:'job', hours_free:10, hit:50, months:6, lang:'Marathi', niche:'food'};
+  }
+  const me = S.me, f = Math.max(0, Number(me.followers)||0), st = gpRl();
+  const rc = S.st && S.st.rate && S.st.rate.reel > 0 ? S.st.rate.reel : (me.rate > 0 ? me.rate : gpSuggestRate(f));
+  const views = st && st.count >= 5 && st.typical > 0 ? Math.round(st.typical) : Math.max(100, gpRound100(f * 0.3) || 100);
+  const hit = st && st.personal && st.p > 0 ? Math.max(2, Math.round(1 / st.p)) : 50;
+  return {followers:f, views, reels_week:3, stories_week:7, collabs_month:1, deals_month:1, rate:rc, costs_month:0, hours_reel:2, job:'job', hours_free:10, hit, months:6,
+    lang:(me.langs||[])[0] || 'Marathi', niche:(me.cats||[])[0] || 'food'};
+}
+function gpEnsure(visitor){
+  const g = gpS();
+  const want = visitor ? 'v' : 'c:' + (S.user ? S.user.id : '');
+  if(!g.a || (!g.touched && g.who!==want) || (!g.touched && !visitor)){ g.a = gpDefaults(visitor); g.who = want; }
+  return g;
+}
+const gpActive = () => { const g = S.gp; return g && Array.isArray(g.plans) ? (g.plans.find(p=>p.active) || null) : null; };
+async function gpLoad(){
+  const g = gpS();
+  if(!S.user){ g.plans = []; g.loaded = true; return; }
+  try{ const r = await sb.from('plans').select('*').eq('creator_id', S.user.id).order('created_at', {ascending:false});
+    g.plans = r && !r.error && Array.isArray(r.data) ? r.data : []; }catch(e){ g.plans = []; }
+  g.loaded = true;
+}
+
+/* ---------- formatting ---------- */
+const gpN = n => num(Math.round(n||0));
+const gpShort = n => { n = Math.round(n||0); if(n >= 1e7) return (n/1e7).toFixed(1).replace(/\.0$/,'') + ' cr'; if(n >= 1e5) return (n/1e5).toFixed(1).replace(/\.0$/,'') + ' L'; if(n >= 1000) return (n/1000).toFixed(n >= 1e4 ? 0 : 1).replace(/\.0$/,'') + 'k'; return String(n); };
+const gpPct = c => { const v = Math.round((c||0) * 100); return c > 0 && c < 1 && v >= 100 ? 'over 99%' : c > 0 && v===0 ? 'under 1%' : v + '%'; };
+const gpOneIn = p => p > 0 ? Math.max(1, Math.round(1 / p)) : 50;
+const gpMon = m => m===1 ? '1 month' : m + ' months';
+const gpSigned = (n, f) => (n > 0 ? '+' : n < 0 ? '−' : '') + f(Math.abs(n));
+const gpFirst = s => String(s||'').trim().split(/\s+/)[0] || '';
+
+/* ---------- chart: one series (most likely) with a slow-to-strong band ---------- */
+function gpChart(key, start, slow, typ, strong){
+  const W = 400, H = 220, L = 44, R = 64, T = 14, B = 26;
+  const xs = [start].concat(typ), lo = [start].concat(slow), hi = [start].concat(strong), n = xs.length - 1;
+  const max = Math.max.apply(null, hi.concat([start + 1])), min = Math.min.apply(null, lo.concat([start]));
+  const pad = (max - min) * 0.08 || 1, y0 = Math.max(0, min - pad), y1 = max + pad;
+  const X = i => L + (W - L - R) * (n ? i / n : 0), Y = v => T + (H - T - B) * (1 - (v - y0) / (y1 - y0 || 1));
+  const ticks = [0, 1, 2, 3].map(i => y0 + (y1 - y0) * i / 3);
+  const band = hi.map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).concat(lo.map((v,i)=>[i,v]).reverse().map(([i,v])=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`)).join(' ');
+  const line = xs.map((v,i)=>`${i?'L':'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('');
+  const step = n > 6 ? 2 : 1;
+  const xl = xs.map((v,i)=> i % step===0 || i===n ? `<text class="gp-ax" x="${X(i).toFixed(1)}" y="${H - 6}" text-anchor="middle">${i===0 ? 'Now' : 'M' + i}</text>` : '').join('');
+  const yl = ticks.map(t=>`<line class="gp-grid-l" x1="${L}" x2="${W - R}" y1="${Y(t).toFixed(1)}" y2="${Y(t).toFixed(1)}"/><text class="gp-ax" x="${L - 6}" y="${(Y(t) + 4).toFixed(1)}" text-anchor="end">${gpShort(t)}</text>`).join('');
+  S.gpCharts = S.gpCharts || {}; S.gpCharts[key] = {start, slow, typ, strong};
+  const endY = Y(xs[n]);
+  const label = `Followers over ${gpMon(n)}: now ${gpN(start)}, most likely ${gpN(xs[n])} at the end, between ${gpN(lo[n])} and ${gpN(hi[n])}.`;
+  return `<div class="gp-chart" data-gpc="${esc(key)}" data-n="${n}" data-l="${L}" data-r="${R}" data-w="${W}">
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
+      ${yl}<polygon class="gp-band" points="${band}"/><path class="gp-line" d="${line}"/>
+      <circle class="gp-dot" cx="${X(n).toFixed(1)}" cy="${endY.toFixed(1)}" r="4.5"/>
+      <text class="gp-end" x="${(X(n) + 8).toFixed(1)}" y="${(endY + 4).toFixed(1)}">${gpShort(xs[n])}</text>
+      ${xl}<line class="gp-x" data-gpx x1="0" x2="0" y1="${T}" y2="${H - B}" visibility="hidden"/>
+      <circle class="gp-dot" data-gpd cx="0" cy="0" r="4" visibility="hidden"/>
+    </svg><div class="gp-tip" hidden></div></div>
+    <p class="gp-cap">Line: most likely. Shaded: slow to strong growth. Hover or tap the chart for each month.</p>`;
+}
+function gpChartMove(el, clientX){
+  const d = S.gpCharts && S.gpCharts[el.dataset.gpc]; if(!d) return;
+  const svg = el.querySelector('svg'), rect = svg.getBoundingClientRect(), W = +el.dataset.w, L = +el.dataset.l, R = +el.dataset.r, n = +el.dataset.n;
+  const sx = (clientX - rect.left) / rect.width * W, i = Math.max(0, Math.min(n, Math.round((sx - L) / ((W - L - R) / (n || 1)))));
+  const typ = [d.start].concat(d.typ), lo = [d.start].concat(d.slow), hi = [d.start].concat(d.strong);
+  const max = Math.max.apply(null, hi.concat([d.start + 1])), min = Math.min.apply(null, lo.concat([d.start]));
+  const pad = (max - min) * 0.08 || 1, y0 = Math.max(0, min - pad), y1 = max + pad, T = 14, B = 26, H = 220;
+  const x = L + (W - L - R) * (n ? i / n : 0), y = T + (H - T - B) * (1 - (typ[i] - y0) / (y1 - y0 || 1));
+  const ln = svg.querySelector('[data-gpx]'), dot = svg.querySelector('[data-gpd]'), tip = el.querySelector('.gp-tip');
+  ln.setAttribute('x1', x); ln.setAttribute('x2', x); ln.setAttribute('visibility', 'visible');
+  dot.setAttribute('cx', x); dot.setAttribute('cy', y); dot.setAttribute('visibility', 'visible');
+  tip.innerHTML = `<b>${i ? 'Month ' + i : 'Now'}</b><br>${gpN(typ[i])} followers` + (i ? `<br>${gpN(lo[i])} to ${gpN(hi[i])}` : '');
+  tip.hidden = false;
+  const px = x / W * rect.width, half = tip.offsetWidth / 2;
+  tip.style.left = Math.max(half, Math.min(rect.width - half, px)) + 'px';
+}
+function gpChartOut(el){ const svg = el.querySelector('svg'); if(!svg) return; svg.querySelectorAll('[data-gpx],[data-gpd]').forEach(x=>x.setAttribute('visibility','hidden')); const t = el.querySelector('.gp-tip'); if(t) t.hidden = true; }
+document.addEventListener('pointermove', e=>{ const el = e.target.closest && e.target.closest('.gp-chart'); if(el) gpChartMove(el, e.clientX); });
+document.addEventListener('pointerdown', e=>{ const el = e.target.closest && e.target.closest('.gp-chart'); if(el) gpChartMove(el, e.clientX); });
+document.addEventListener('pointerout', e=>{ const el = e.target.closest && e.target.closest('.gp-chart'); if(el && !el.contains(e.relatedTarget)) gpChartOut(el); });
+
+/* ---------- inputs ---------- */
+function gpField(k, id, label, val, opt){
+  opt = opt || {};
+  return `<label for="${id}"${opt.full?' class="gp-full"':''}>${label}${opt.hint?` <small>${opt.hint}</small>`:''}<input id="${id}" data-gp="${k}" type="number" inputmode="${opt.dec?'decimal':'numeric'}" min="${GP_LIM[k][0]}" max="${GP_LIM[k][1]}" step="${opt.dec?'0.5':'1'}" value="${esc(val)}"></label>`;
+}
+function gpInputs(w, inp, two){
+  const P = 'gp' + w + '_', st = w==='A' ? gpRl() : null;
+  const hitHint = st && st.personal ? 'from your reel log' : 'assumed until you log 20 reels';
+  return `<div class="gp-in" data-gpw="${w}">
+    <h2><span>${two ? 'Plan ' + w : 'Your numbers'}</span>${w==='B' ? '<button class="pill" data-act="gp-b-off">Remove</button>' : ''}</h2>
+    <div class="gp-pills" role="group" aria-label="How far ahead">${[6,12].map(m=>`<button class="pill" data-act="gp-months" data-w="${w}" data-v="${m}" aria-pressed="${inp.months===m}">${m} months</button>`).join('')}</div>
+    <div class="gp-grid">
+      ${gpField('followers', P+'followers', 'Followers now', inp.followers)}
+      ${gpField('views', P+'views', 'Usual views a reel', inp.views)}
+      ${gpField('reels_week', P+'reels_week', 'Reels a week', inp.reels_week)}
+      ${gpField('stories_week', P+'stories_week', 'Stories a week', inp.stories_week)}
+      ${gpField('collabs_month', P+'collabs_month', 'Collab reels a month', inp.collabs_month, {hint:'with other creators'})}
+      ${gpField('deals_month', P+'deals_month', 'Brand deals a month', inp.deals_month)}
+      ${gpField('rate', P+'rate', 'Your rate a reel (₹)', inp.rate)}
+      ${gpField('costs_month', P+'costs_month', 'Costs a month (₹)', inp.costs_month, {hint:'editing, travel, props'})}
+      ${gpField('hours_reel', P+'hours_reel', 'Hours to make one reel', inp.hours_reel, {dec:true})}
+      ${gpField('hit', P+'hit', 'Hit rate: 1 breakout in', inp.hit, {hint:hitHint})}
+      <label for="${P}job" class="gp-full">Your time<select id="${P}job" data-gp="job">${GP_JOBS.map(([k,t])=>`<option value="${k}"${inp.job===k?' selected':''}>${t}</option>`).join('')}</select></label>
+      ${gpField('hours_free', P+'hours_free', 'Hours a week for content', inp.hours_free, {full:true})}
+    </div></div>`;
+}
+
+/* ---------- results ---------- */
+function gpResults(w, r, two){
+  const inp = r.inp, M = inp.months, e = r.end, last = r.months[M - 1];
+  const hero = `<div class="gp-card gp-hero"><span class="eyebrow">In ${gpMon(M)}${two ? ' · Plan ' + w : ''}</span>
+    <b>${gpN(e.typical)} followers</b>
+    <p>Most likely about ${gpN(e.typical)}, somewhere between ${gpN(e.slow)} and ${gpN(e.strong)}. You start at ${gpN(inp.followers)}.</p>
+    ${gpChart('p' + w, inp.followers, r.months.map(m=>m.slow), r.months.map(m=>m.typical), r.months.map(m=>m.strong))}</div>`;
+  const ms = r.milestones.length ? `<div class="gp-card"><h3>Milestones</h3><div class="gp-scroll"><table class="gp-tbl"><thead><tr><th>Followers</th><th>Slow</th><th>Most likely</th><th>Strong</th></tr></thead><tbody>
+    ${r.milestones.map(x=>`<tr><td>${gpShort(x.v)}</td>${['slow','typical','strong'].map(sc=>`<td>${x[sc] ? 'Month ' + x[sc] : 'Later'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <p class="gp-cap">"Later" means not within ${gpMon(M)} on this plan.</p></div>` : '';
+  const t = r.totals;
+  const money = `<div class="gp-card"><h3>Money from brand deals, over ${gpMon(M)}</h3>
+    <div class="gp-tiles"><div><b>${rs(t.money)}</b><span>Brand money</span></div><div><b>${rs(t.tds)}</b><span>TDS cut by brands</span></div><div><b>${rs(t.costs)}</b><span>Your costs</span></div><div class="gp-key"><b>${rs(t.net)}</b><span>In hand</span></div></div>
+    <p class="meta">By month ${M}: about ${String(last.deals).replace(/\.0$/,'')} deals a month at about ${rs(last.rate)} a reel.${inp.deals_month===0 ? ' You entered no brand deals, so this shows only your costs.' : ''}</p>
+    <p class="gp-cap">TDS is cut by brands, and you can claim it back when you file tax.</p></div>`;
+  const oneIn = gpOneIn(inp.p), st = w==='A' ? gpRl() : null, personal = !!(st && st.personal && Math.round(1 / st.p)===oneIn);
+  const hit = `<div class="gp-card"><h3>Breakouts</h3>
+    <p>At about 1 in ${num(oneIn)}, your ${num(r.reels)} reels give you about ${(Math.round(r.breakouts * 10) / 10).toLocaleString('en-IN')} breakouts. Chance of at least one: ${gpPct(r.chance)}.</p>
+    <p class="meta">${personal ? 'This hit rate comes from your own reel log.' : 'This hit rate is assumed until you log 20 reels in your reel log.'} A breakout is a reel that gets at least 5 times your usual views.</p>
+    <p class="meta">Most reels are practice. The breakout comes from showing up.</p></div>`;
+  const time = `<div class="gp-card"><h3>Time check</h3>
+    <p>About ${String(r.hours_week).replace(/\.0$/,'')} hours a week. You have about ${num(r.hours_free)}.</p>
+    ${r.overload ? `<div class="gp-warn" role="status"><b>This plan needs more time than you have.</b>${r.lighter ? `<span>A lighter plan: ${r.lighter.reels_week} reel${r.lighter.reels_week===1?'':'s'} a week takes about ${String(r.lighter.hours_week).replace(/\.0$/,'')} hours and still gets you to about ${gpN(r.lighter.followers)} followers, with ${rs(r.lighter.net)} in hand.${r.lighter.fits ? '' : ' Cut collabs or stories too to fit your week.'}</span><button class="pill" data-act="gp-lighter" data-w="${w}" data-v="${r.lighter.reels_week}" style="align-self:flex-start">Use the lighter plan</button>` : '<span>Try fewer collabs or stories, or fewer hours per reel.</span>'}</div>`
+      : `<p class="gp-okline">This fits your week. A pace you can keep beats a pace you quit.</p>`}</div>`;
+  const nd = `<div class="gp-card"><h3>What moves the needle</h3><ul class="gp-needle">${r.needle.slice(0, 3).map(x=>`<li><span>${esc(x.label)}</span><span>${x.followers ? `<b>${gpSigned(x.followers, gpN)}</b> followers · ` : ''}<b>${gpSigned(x.net, rs)}</b> in hand</span></li>`).join('')}</ul>
+    <p class="gp-cap">Compared with this plan, over the same ${gpMon(M)}.</p></div>`;
+  const tbl = `<details class="gp-how"><summary>Month by month</summary><div class="gp-scroll"><table class="gp-tbl"><thead><tr><th>Month</th><th>Slow</th><th>Most likely</th><th>Strong</th><th>In hand</th></tr></thead><tbody>
+    ${r.months.map(m=>`<tr><td>${m.m}</td><td>${gpN(m.slow)}</td><td>${gpN(m.typical)}</td><td>${gpN(m.strong)}</td><td>${rs(m.net)}</td></tr>`).join('')}</tbody></table></div></details>`;
+  return hero + ms + money + hit + time + nd + tbl;
+}
+function gpCompare(ra, rb){
+  const df = rb.end.typical - ra.end.typical, dm = rb.totals.net - ra.totals.net;
+  return `<div class="gp-cmp" aria-live="polite"><div><span>Plan A in ${gpMon(ra.inp.months)}</span><b>${gpN(ra.end.typical)}</b><span>${rs(ra.totals.net)} in hand · ${String(ra.hours_week).replace(/\.0$/,'')} h a week</span></div>
+    <div><span>Plan B in ${gpMon(rb.inp.months)}</span><b>${gpN(rb.end.typical)}</b><span>${rs(rb.totals.net)} in hand · ${String(rb.hours_week).replace(/\.0$/,'')} h a week</span></div>
+    <p>Plan B gives ${df===0 ? 'the same followers' : gpSigned(df, gpN) + ' followers'} and ${dm===0 ? 'the same money' : gpSigned(dm, rs) + ' in hand'} compared with Plan A.</p></div>`;
+}
+function gpHow(){
+  return `<details class="gp-how"><summary>How we calculate</summary><ul>
+    <li>Each month you post your reels a week times 4.3, plus your collab reels. Collab reels get 1.5 times your usual views.</li>
+    <li>Normal reels turn ${GP.follow.slow * 100}% (slow), ${GP.follow.typical * 100}% (most likely) or ${GP.follow.strong * 100}% (strong) of their views into new followers.</li>
+    <li>Your hit rate decides how many reels break out. A breakout gets ${GP.breakViews} times your usual views and turns viewers into followers twice as well.</li>
+    <li>About ${+(GP.churn * 100).toFixed(1)}% of followers leave each month. Views grow a little slower than followers.</li>
+    <li>Brand deals grow with the square root of your follower growth, and your rate grows a little slower than your followers. Posting a story a day adds 10% more deals.</li>
+    <li>TDS is taken as 10% of brand money. Time: hours per reel for each reel and collab, 15 minutes a story and 3 hours for each brand deal.</li>
+    <li>The chance of at least one breakout in n reels is 1 − (1 − hit rate)<sup>n</sup>. At 1 in 50, 50 reels give about 64% and 115 reels about 90%.</li>
+  </ul><p style="margin-top:8px">These are estimates from simple rules, not promises. Your real numbers will improve them.</p></details>`;
+}
+function gpResBlock(){
+  const g = S.gp, ra = gpRun(g.a), rb = g.b ? gpRun(g.b) : null;
+  g.lastA = ra; g.lastB = rb;
+  return {ra, rb};
+}
+function gpPlannerHTML(ctx){
+  ctx = ctx || {};
+  const g = gpEnsure(!!ctx.visitor), two = !!g.b;
+  const {ra, rb} = gpResBlock();
+  const planCol = (w, inp, r) => `<div class="gp-plan${two ? '' : ' gp-solo'}">${gpInputs(w, gpNorm(inp), two)}<div class="gp-res" id="gpRes${w}" aria-live="polite">${gpResults(w, r, two)}</div></div>`;
+  return `<div class="gp-wrap" id="gpPlanner">
+    <div id="gpCmp">${two ? gpCompare(ra, rb) : ''}</div>
+    <div class="gp-plans${two ? ' gp-two' : ''}">${planCol('A', g.a, ra)}${two ? planCol('B', g.b, rb) : ''}</div>
+    <div class="gp-acts">${two ? '' : '<button class="btn ghost" data-act="gp-b-on">Compare with another plan</button>'}<button class="btn ghost" data-act="gp-png">Download image</button>${g.touched ? '<button class="link" data-act="gp-reset">Start again from my numbers</button>' : ''}</div>
+    ${gpHow()}</div>`;
+}
+/* live update of one plan's results while typing; inputs are never re-rendered so focus stays */
+function gpRefresh(){
+  const g = S.gp; if(!g || !g.a) return;
+  const {ra, rb} = gpResBlock(), two = !!g.b;
+  const a = $('gpResA'); if(a) a.innerHTML = gpResults('A', ra, two);
+  const b = $('gpResB'); if(b && rb) b.innerHTML = gpResults('B', rb, two);
+  const c = $('gpCmp'); if(c) c.innerHTML = two && rb ? gpCompare(ra, rb) : '';
+}
+document.addEventListener('input', e=>{
+  const t = e.target; if(!t.dataset || !t.dataset.gp) return;
+  const box = t.closest('[data-gpw]'); if(!box || !S.gp) return;
+  const w = box.dataset.gpw, inp = w==='B' ? S.gp.b : S.gp.a; if(!inp) return;
+  const k = t.dataset.gp;
+  if(k==='job'){ inp.job = t.value; inp.hours_free = GP.hoursFree[t.value] || 10; const hf = $('gp' + w + '_hours_free'); if(hf) hf.value = inp.hours_free; }
+  else { const v = parseFloat(t.value); if(t.value==='' || isNaN(v)) return; inp[k] = v; if(k==='hit') delete inp.p; }
+  S.gp.touched = true;
+  gpRefresh();
+});
+document.addEventListener('change', e=>{ const t = e.target; if(t.dataset && t.dataset.gp==='job') t.dispatchEvent(new Event('input', {bubbles:true})); });
+
+/* ---------- saved plans, active plan and check-ins (creators) ---------- */
+function gpExpectedAt(plan, day){
+  const res = plan.result || {}, typ = Array.isArray(res.typical) ? res.typical : [], s = plan.start_followers || 0;
+  const e = Math.max(0, gpDays(plan.started_on, day) / 30.44);
+  const series = [s].concat(typ); if(series.length < 2) return s;
+  const i = Math.min(series.length - 1, Math.floor(e)), f = Math.min(1, e - i);
+  return i >= series.length - 1 ? series[series.length - 1] : Math.round(series[i] + (series[i + 1] - series[i]) * f);
+}
+function gpDays(from, to){ const a = new Date(String(from||'').slice(0,10) + 'T00:00:00Z'), b = new Date(String(to||'').slice(0,10) + 'T00:00:00Z'); const d = Math.round((b - a) / 864e5); return isFinite(d) ? d : 0; }
+function gpStatus(plan, c){
+  const s = plan.start_followers || 0, exp = gpExpectedAt(plan, c.on), gE = exp - s, gA = c.followers - s;
+  if(gE <= 0) return gA >= 0 ? ['On track', 'ok'] : ['Behind', 'warn'];
+  return gA > gE * 1.1 ? ['Ahead', 'ok'] : gA < gE * 0.9 ? ['Behind', 'warn'] : ['On track', 'ok'];
+}
+function gpActiveHTML(){
+  const p = gpActive(); if(!p) return '';
+  const inp = p.inputs || {}, today = todayIN(), d = gpDays(p.started_on, today), k = Math.min(p.months, Math.floor(d / 30.44) + 1);
+  const exp = gpExpectedAt(p, today), cs = Array.isArray(p.checkins) ? p.checkins : [], lastC = cs[cs.length - 1];
+  const soon = lastC && gpDays(lastC.on, today) < 25;
+  const lastSt = lastC ? gpStatus(p, lastC) : null;
+  const tip = lastSt && lastSt[0]==='Behind' ? `<p class="meta">Behind is normal in the early months. Try the lighter plan if you are tired, or add one collab reel a month: collabs bring new viewers fastest.</p>` : '';
+  return `<div class="gp-active"><div class="row" style="flex-wrap:wrap"><span class="eyebrow">Your active plan</span><span class="tag">Month ${k} of ${p.months}</span></div>
+    <h2>${esc(p.name)}</h2>
+    <p><b>Your plan this week: ${num(inp.reels_week||0)} reel${inp.reels_week===1?'':'s'}</b>${inp.collabs_month ? `, and ${num(inp.collabs_month)} collab reel${inp.collabs_month===1?'':'s'} this month` : ''}. Log them in your reel log to track the week.</p>
+    <p class="meta">Month ${k} of ${p.months}: the plan expected about ${gpN(exp)} followers by today.</p>
+    <form class="gp-save" id="gpCheckForm"><label for="gpCheck">How many followers do you have today?<input id="gpCheck" type="number" inputmode="numeric" min="0" value="${esc(S.gp.checkin||'')}" placeholder="${esc(String(exp))}"></label><button class="btn" type="submit">Check in</button></form>
+    ${soon ? `<p class="gp-cap">You checked in ${gpDays(lastC.on, today)===0 ? 'today' : gpDays(lastC.on, today)===1 ? 'yesterday' : gpDays(lastC.on, today) + ' days ago'}. Once a month is enough.</p>` : ''}
+    ${cs.length ? `<div class="gp-scroll"><table class="gp-tbl"><thead><tr><th>Date</th><th>Plan</th><th>You</th><th>How it is going</th></tr></thead><tbody>
+      ${cs.slice().reverse().map(c=>{ const s = gpStatus(p, c); return `<tr><td>${esc(new Date(c.on + 'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'}))}</td><td>${gpN(gpExpectedAt(p, c.on))}</td><td>${gpN(c.followers)}</td><td><span class="tag${s[1]==='ok'?' ok':''}">${s[0]}</span></td></tr>`; }).join('')}</tbody></table></div>
+      <p class="gp-cap">On track means within 10% of the growth the plan expected.</p>` : ''}
+    ${tip}</div>`;
+}
+function gpSavedHTML(){
+  const g = S.gp, ps = g.plans || [], open = ps.find(p=>p.id===g.openId);
+  const save = `<div class="gp-card"><h3>${open ? 'Editing "' + esc(open.name) + '"' : 'Save this plan'}</h3>
+    <form class="gp-save" id="gpSaveForm"><label for="gpName">Plan name<input id="gpName" maxlength="60" value="${esc(g.name || (open ? open.name : 'My ' + (g.a.months||6) + '-month plan'))}"></label>
+    <button class="btn" type="submit">${open ? 'Save changes' : 'Save plan'}</button>${open ? '<button class="btn ghost" type="button" data-act="gp-saveas">Save as new</button>' : ''}</form>
+    <p class="gp-cap">Saved plans keep Plan A. Make one your active plan to get a weekly reel goal and monthly check-ins. You can save up to 10.</p></div>`;
+  const rows = ps.map(p=>{ const r = p.result || {}, end = r.end ? r.end.typical : null, link = location.origin + '/#/p/' + p.share_token;
+    const conf = g.confirm===p.id ? `<span class="st-confirm"><span>Delete this plan?</span><button class="pill" data-act="gp-del-yes" data-v="${esc(p.id)}" aria-pressed="true">Yes, delete</button><button class="pill" data-act="gp-del-no">Cancel</button></span>` : `<button class="pill" data-act="gp-del" data-v="${esc(p.id)}">Delete</button>`;
+    return `<div class="gp-row"><div class="gp-top"><b>${esc(p.name)}</b><span class="gp-acts">${p.active ? '<span class="tag">Active</span>' : ''}${p.shared ? '<span class="tag ok">Shared</span>' : ''}</span></div>
+      <p class="meta">${gpMon(p.months)} · ${gpN(p.start_followers)} to ${end!=null ? 'about ' + gpN(end) : '?'} followers · started ${esc(new Date(String(p.started_on).slice(0,10) + 'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}))}</p>
+      <div class="gp-acts"><button class="pill" data-act="gp-open" data-v="${esc(p.id)}">Open</button>${p.active ? '' : `<button class="pill" data-act="gp-activate" data-v="${esc(p.id)}">Make this my active plan</button>`}
+      <button class="pill" data-act="gp-share" data-v="${esc(p.id)}">${p.shared ? 'Copy share link' : 'Share plan'}</button>${p.shared ? `<button class="pill" data-act="gp-unshare" data-v="${esc(p.id)}">Stop sharing</button>` : ''}<button class="pill" data-act="gp-png" data-v="${esc(p.id)}">Download image</button>${conf}</div>
+      ${p.shared ? `<p class="st-link">${esc(link)}</p>` : ''}</div>`; }).join('');
+  return save + `<section class="sec"><h2>Your saved plans</h2>${ps.length ? `<div class="gp-saved">${rows}</div>` : `<p class="meta">No saved plans yet. Play with the numbers above, then save the plan you like.</p>`}</section>`;
+}
+function stPlanner(){
+  const g = gpS();
+  if(!g.loaded && S.user && !g.loading){ g.loading = true; gpLoad().then(()=>{ g.loading = false; if(S.view==='studio' && S.st && S.st.tab==='planner'){ const y = window.scrollY; render(); window.scrollTo(0, y); } }); }
+  return `${gpActiveHTML()}<div class="gp-head"><h2>Creator planner</h2><p class="meta">Change any number and see where the next 6 or 12 months could take you. Free for creators.</p></div>
+    ${gpPlannerHTML({visitor:false})}${gpSavedHTML()}`;
+}
+function vPlanner(){
+  const visitor = !(S.me && S.me.role==='creator');
+  const join = !S.user ? `<div class="gp-join"><h2>Save your plan, track your reels and see your own hit rate.</h2><p>Free for creators. Make your profile on Boli and your planner, reel log and Studio come with it.</p><button class="btn" data-act="gp-join">Join as a creator</button></div>` : '';
+  return `<div class="gp-wrap"><div class="gp-head"><span class="eyebrow">Creator planner</span><h1>Where could the next 6 months take you?</h1>
+    <p class="meta">Put in your numbers and see your followers, breakouts and money. Every account has its own hit rate: for many creators about 1 reel in 50 breaks out.</p></div>
+    ${gpPlannerHTML({visitor})}${join}</div>`;
+}
+
+/* ---------- public share page #/p/<token> ---------- */
+async function openPlanShare(token){
+  S.gpShare = {token, loading:true, d:null, missing:false};
+  S.view = 'p'; S.arg = token; render(); window.scrollTo(0, 0);
+  let d = null;
+  try{ const r = await sb.rpc('public_plan', {p_token:token}); d = r && !r.error ? r.data : null; }catch(e){ d = null; }
+  if(!S.gpShare || S.gpShare.token!==token) return;
+  S.gpShare = {token, loading:false, d, missing:!d};
+  if(S.view==='p') render();
+}
+function gpShareBody(d){
+  const res = d.result || {}, c = d.creator || {}, first = gpFirst(c.first_name) || 'A creator', inp = d.inputs || {};
+  const end = res.end || {}, months = d.months || 6;
+  const chart = Array.isArray(res.typical) && res.typical.length ? gpChart('share', d.start_followers || 0, res.slow || res.typical, res.typical, res.strong || res.typical) : '';
+  return `<div class="gp-sharecard"><span class="eyebrow" style="color:inherit;opacity:.9">Plan made on Boli</span>
+    <h1>${esc(first)}’s ${months}-month plan</h1>
+    ${end.typical!=null ? `<div><div class="gp-big">${gpN(d.start_followers)} → ${gpN(end.typical)}</div><p style="opacity:.9">followers, most likely${end.slow!=null ? `, between ${gpN(end.slow)} and ${gpN(end.strong)}` : ''}</p></div>` : `<div><div class="gp-big">${gpN(d.start_followers)}</div><p style="opacity:.9">followers at the start</p></div>`}
+    <div class="gp-tiles"><div><b>${num(inp.reels_week||0)}</b><span>Reels a week</span></div><div><b>${(Math.round((res.breakouts||0)*10)/10).toLocaleString('en-IN')}</b><span>Expected breakouts</span></div>
+    <div><b>${gpPct(res.chance)}</b><span>Chance of at least one</span></div><div><b>${num(inp.collabs_month||0)}</b><span>Collab reels a month</span></div></div>
+    ${c.city ? `<p style="opacity:.9">${esc(c.city)}</p>` : ''}</div>
+    ${chart ? `<div class="gp-card"><h3>Followers, month by month</h3>${chart}</div>` : ''}
+    <div class="gp-card"><p>These are estimates from simple rules, not promises. Every account has its own hit rate, and the breakout comes from showing up.</p>
+    <div class="gp-acts"><button class="btn accent" data-act="gp-mine">Make your own plan</button>${c.handle ? `<button class="btn ghost" data-act="kit" data-v="${esc(c.handle)}">See ${esc(first)}’s profile</button>` : ''}</div></div>`;
+}
+function vPlanShare(){
+  const s = S.gpShare;
+  if(!s || s.loading) return `<p class="meta">Loading plan…</p>`;
+  if(s.missing || !s.d) return `<div class="gp-wrap"><div class="gp-card"><h2>This plan is not available.</h2><p class="meta">The creator may have stopped sharing it.</p><button class="btn accent" data-act="gp-mine" style="align-self:flex-start">Make your own plan</button></div></div>`;
+  return `<div class="gp-wrap">${gpShareBody(s.d)}</div>`;
+}
+
+/* ---------- share image (1080 x 1350 PNG) ---------- */
+function gpPng(plan){
+  const g = S.gp || {}, inp = plan ? (plan.inputs || {}) : gpNorm(g.a || gpDefaults(true));
+  const res = plan ? (plan.result || {}) : gpSummary(gpRun(g.a || gpDefaults(true)));
+  const months = plan ? plan.months : inp.months, start = plan ? plan.start_followers : inp.followers;
+  const first = gpFirst(S.me && S.me.name), title = (first ? first + '’s ' : 'My ') + months + '-month plan';
+  const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350;
+  const x = cv.getContext('2d'); if(!x){ toast('Your browser cannot make the image.'); return; }
+  const F = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+  const gr = x.createLinearGradient(0, 0, 1080, 1350); gr.addColorStop(0, '#f0431f'); gr.addColorStop(1, '#5a1a0c');
+  x.fillStyle = gr; x.fillRect(0, 0, 1080, 1350);
+  x.fillStyle = 'rgba(255,255,255,.10)'; x.beginPath(); x.arc(960, 140, 300, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#ffffff'; x.textBaseline = 'alphabetic';
+  x.font = `800 72px ${F}`; x.fillText('boli.', 90, 160);
+  x.font = `600 40px ${F}`; x.globalAlpha = .9; x.fillText('Creator planner', 90, 240); x.globalAlpha = 1;
+  x.font = `800 76px ${F}`; const tw = title.length > 22 ? 64 : 76; x.font = `800 ${tw}px ${F}`; x.fillText(title, 90, 380);
+  x.font = `800 128px ${F}`; x.fillText(`${gpShort(start)} → ${gpShort(res.end ? res.end.typical : start)}`, 90, 560);
+  x.font = `500 40px ${F}`; x.globalAlpha = .9; x.fillText('followers, most likely', 90, 630); x.globalAlpha = 1;
+  const tiles = [[num(inp.reels_week||0), 'reels a week'], [(Math.round((res.breakouts||0)*10)/10).toLocaleString('en-IN'), 'expected breakouts'], [gpPct(res.chance), 'chance of at least one'], [num(inp.collabs_month||0), 'collab reels a month']];
+  tiles.forEach((t, i)=>{ const cx = 90 + (i % 2) * 460, cy = 720 + Math.floor(i / 2) * 220;
+    x.fillStyle = 'rgba(255,255,255,.16)'; if(x.roundRect){ x.beginPath(); x.roundRect(cx, cy, 430, 190, 32); x.fill(); } else x.fillRect(cx, cy, 430, 190);
+    x.fillStyle = '#ffffff'; x.font = `800 80px ${F}`; x.fillText(t[0], cx + 36, cy + 105); x.font = `500 34px ${F}`; x.globalAlpha = .9; x.fillText(t[1], cx + 36, cy + 155); x.globalAlpha = 1; });
+  x.font = `600 36px ${F}`; x.fillText('Make your own plan at', 90, 1220);
+  x.font = `800 40px ${F}`; x.fillText('boli.ourdreamwork.com/#/planner', 90, 1272);
+  const done = blob => { if(!blob){ toast('Could not make the image.'); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'boli-plan.png'; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1500); toast('Image downloaded'); };
+  if(cv.toBlob) cv.toBlob(done, 'image/png'); else toast('Your browser cannot make the image.');
+}
+
+/* ---------- clicks and forms ---------- */
+async function gpWrite(fn, msg){ await run(async()=>{ await fn(); await gpLoad(); const y = window.scrollY; render(); window.scrollTo(0, y); if(msg) toast(msg); }); }
+async function gpShareLink(p){
+  const link = location.origin + '/#/p/' + p.share_token;
+  if(navigator.share){ try{ await navigator.share({title:'My plan on Boli', text:'Where my next ' + p.months + ' months could go, made with the Boli creator planner.', url:link}); return; }catch(e){ if(e && e.name==='AbortError') return; } }
+  if(typeof copyLink==='function') return copyLink(link);
+  try{ await navigator.clipboard.writeText(link); toast('Link copied'); }catch(e){ toast(link); }
+}
+async function gpSave(asNew){
+  const g = S.gp; if(!S.user || !g || !g.a) return;
+  const nm = $('gpName'), name = String(nm ? nm.value : '').trim().slice(0, 60) || 'My plan';
+  const inp = gpNorm(g.a), r = gpRun(inp), open = !asNew && (g.plans||[]).find(p=>p.id===g.openId);
+  const inputs = {followers:inp.followers, views:inp.views, reels_week:inp.reels_week, stories_week:inp.stories_week, collabs_month:inp.collabs_month, deals_month:inp.deals_month, rate:inp.rate, costs_month:inp.costs_month, hours_reel:inp.hours_reel, job:inp.job, hours_free:inp.hours_free, hit:gpOneIn(inp.p), months:inp.months, lang:inp.lang||null, niche:inp.niche||null};
+  const row = {name, inputs, result:gpSummary(r), months:inp.months, start_followers:inp.followers};
+  await gpWrite(async()=>{
+    if(open){ await q(sb.from('plans').update(row).eq('id', open.id)); }
+    else { const d = await q(sb.from('plans').insert(Object.assign({creator_id:S.user.id, active:!(g.plans||[]).some(p=>p.active)}, row)).select('id').maybeSingle()); g.openId = d && d.id || null; }
+    g.name = '';
+  }, open ? 'Plan updated' : 'Plan saved');
+}
+document.addEventListener('click', e=>{
+  const el = e.target.closest('[data-act^="gp-"]'); if(!el || el.disabled) return;
+  const a = el.dataset.act, v = el.dataset.v, g = gpS(), find = id => (g.plans||[]).find(p=>p.id===id);
+  if(a==='gp-months'){ const inp = el.dataset.w==='B' ? g.b : g.a; if(!inp) return; inp.months = +v===12 ? 12 : 6; g.touched = true;
+    el.parentNode.querySelectorAll('[data-act="gp-months"]').forEach(b=>b.setAttribute('aria-pressed', String(b===el))); gpRefresh(); return; }
+  if(a==='gp-b-on'){ g.b = Object.assign({}, g.a); g.touched = true; render(); const f = $('gpB_reels_week'); if(f && window.innerWidth < 960) f.scrollIntoView({block:'center'}); return; }
+  if(a==='gp-b-off'){ g.b = null; render(); return; }
+  if(a==='gp-lighter'){ const inp = el.dataset.w==='B' ? g.b : g.a; if(!inp) return; inp.reels_week = +v; g.touched = true; const f = $('gp' + el.dataset.w + '_reels_week'); if(f) f.value = v; gpRefresh(); toast('Switched to ' + v + ' reel' + (+v===1?'':'s') + ' a week'); return; }
+  if(a==='gp-reset'){ g.touched = false; g.a = null; g.b = null; g.openId = null; render(); return; }
+  if(a==='gp-png'){ gpPng(v ? find(v) : null); return; }
+  if(a==='gp-join'){ S.authRole = 'creator'; S.authMode = 'up'; go('auth'); return; }
+  if(a==='gp-mine'){ go('planner'); return; }
+  if(a==='gp-open'){ const p = find(v); if(!p) return; g.a = Object.assign({}, p.inputs || {}); g.b = null; g.touched = true; g.openId = p.id; g.name = p.name; render(); const t = $('gpPlanner'); if(t) t.scrollIntoView({block:'start'}); return; }
+  if(a==='gp-saveas'){ gpSave(true); return; }
+  if(a==='gp-del'){ g.confirm = v; const y = window.scrollY; render(); window.scrollTo(0, y); return; }
+  if(a==='gp-del-no'){ g.confirm = null; const y = window.scrollY; render(); window.scrollTo(0, y); return; }
+  if(a==='gp-del-yes'){ g.confirm = null; if(g.openId===v) g.openId = null; gpWrite(()=>q(sb.from('plans').delete().eq('id', v)), 'Plan deleted'); return; }
+  if(a==='gp-activate'){ gpWrite(()=>q(sb.from('plans').update({active:true}).eq('id', v)), 'This is now your active plan'); return; }
+  if(a==='gp-unshare'){ gpWrite(()=>q(sb.from('plans').update({shared:false}).eq('id', v)), 'Sharing stopped. The old link no longer works.'); return; }
+  if(a==='gp-share'){ const p = find(v); if(!p) return;
+    if(p.shared){ gpShareLink(p); return; }
+    run(async()=>{ await q(sb.from('plans').update({shared:true}).eq('id', v)); p.shared = true; await gpShareLink(p); await gpLoad(); const y = window.scrollY; render(); window.scrollTo(0, y); }); return; }
+});
+document.addEventListener('input', e=>{ if(e.target.id==='gpName' && S.gp) S.gp.name = e.target.value; if(e.target.id==='gpCheck' && S.gp) S.gp.checkin = e.target.value; });
+document.addEventListener('submit', e=>{
+  if(e.target.id==='gpSaveForm'){ e.preventDefault(); gpSave(false); return; }
+  if(e.target.id==='gpCheckForm'){ e.preventDefault();
+    const p = gpActive(), f = $('gpCheck'), n = parseInt(String(f ? f.value : '').replace(/[^0-9]/g, ''), 10);
+    if(!p) return; if(isNaN(n) || n < 0){ toast('Type how many followers you have today.'); return; }
+    const cs = (Array.isArray(p.checkins) ? p.checkins : []).concat([{on:todayIN(), followers:n}]).slice(-24);
+    const st = gpStatus(p, cs[cs.length - 1]);
+    gpWrite(async()=>{ await q(sb.from('plans').update({checkins:cs}).eq('id', p.id)); S.gp.checkin = ''; }, 'Checked in: ' + st[0].toLowerCase());
+  }
+});
+</script>
 </body>
 </html>
